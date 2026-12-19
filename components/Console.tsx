@@ -10,17 +10,20 @@ import { CONTROL } from "@/lib/datapath";
 import { adderFree } from "@/lib/lessons/adder";
 import { aluFree } from "@/lib/lessons/alu";
 import { hierarchyFree } from "@/lib/lessons/hierarchy";
+import { cacheFree, fieldsText, mappingName } from "@/lib/lessons/cache";
+import { WAYS, blockName as cacheBlockName, simulate as cacheSim, totals as cacheTotals, wordName as cacheWord, type Ways } from "@/lib/cache";
 import { blockName, simulate, totals, wordName } from "@/lib/hierarchy";
 import { OPS, OP_INFO, alu, type AluOp } from "@/lib/alu";
 import { ripple, type Bit } from "@/lib/adder";
 import { flipBit } from "@/figures/twos-complement/model";
-import type { AdderView, AluView, HierView, DatapathView, Frame, Lang, PipelineView, Readout } from "@/lib/types";
+import type { AdderView, AluView, CacheView, HierView, DatapathView, Frame, Lang, PipelineView, Readout } from "@/lib/types";
 import { OdometerMachine, type OdometerHandle } from "./machines/OdometerMachine";
 import { PipelineMachine } from "./machines/PipelineMachine";
 import { DatapathMachine } from "./machines/DatapathMachine";
 import { AdderMachine } from "./machines/AdderMachine";
 import { AluMachine } from "./machines/AluMachine";
 import { HierarchyMachine } from "./machines/HierarchyMachine";
+import { CacheMachine } from "./machines/CacheMachine";
 
 const SPEEDS = [{ label: "0.5×", ms: 4200 }, { label: "1×", ms: 2800 }, { label: "2×", ms: 1500 }];
 const FREE_CLOCK = 1500;
@@ -85,9 +88,13 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
     const v = frames[last]!.view;
     return v.kind === "hierarchy" ? v.trace.slice(0, v.upto + 1) : [];
   });
+  const [cacheIn, setCacheIn] = useState<{ ways: Ways; trace: number[] }>(() => {
+    const v = frames[last]!.view;
+    return v.kind === "cache" ? { ways: v.ways, trace: v.trace.slice(0, v.upto + 1) } : { ways: 1, trace: [] };
+  });
   const freeFrames = useMemo(
-    () => (kind === "datapath" ? datapathFree(lang, instrKey) : kind === "adder" ? adderFree(lang, addIn.a, addIn.b, addIn.cin) : kind === "alu" ? aluFree(lang, aluIn.a, aluIn.b, aluIn.op) : kind === "hierarchy" ? hierarchyFree(lang, hierTrace) : freeRun(lang, prog, fwd)),
-    [kind, lang, prog, fwd, instrKey, addIn, aluIn, hierTrace],
+    () => (kind === "datapath" ? datapathFree(lang, instrKey) : kind === "adder" ? adderFree(lang, addIn.a, addIn.b, addIn.cin) : kind === "alu" ? aluFree(lang, aluIn.a, aluIn.b, aluIn.op) : kind === "hierarchy" ? hierarchyFree(lang, hierTrace) : kind === "cache" ? cacheFree(lang, cacheIn.ways, cacheIn.trace) : freeRun(lang, prog, fwd)),
+    [kind, lang, prog, fwd, instrKey, addIn, aluIn, hierTrace, cacheIn],
   );
   const [fpos, setFpos] = useState<Pos>({ step: 0, forward: false });
 
@@ -116,7 +123,7 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
   // free pipeline clock
   const pipeline = kind !== "odometer";
   useEffect(() => {
-    if (!free || !pipeline || kind === "alu" || kind === "hierarchy") return;
+    if (!free || !pipeline || kind === "alu" || kind === "hierarchy" || kind === "cache") return;
     const end = fpos.step >= freeFrames.length - 1;
     const clock = kind === "datapath" ? FREE_CLOCK * 1.7 : kind === "adder" ? FREE_CLOCK * 2.2 : FREE_CLOCK;
     const id = setTimeout(() => setFpos((p) => (end ? { step: 0, forward: false } : { step: p.step + 1, forward: true })), end ? clock * 2.4 : clock);
@@ -150,7 +157,7 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
   const pct = last ? (step / last) * 100 : 0;
   const freeOdo = free && view.kind === "odometer";
   const listing = free && view.kind === "pipeline" ? view.program.map((x) => x.text) : lesson.listing;
-  const freeHint = view.kind === "hierarchy" ? (zh ? "点一个字去读它" : "click a word to load it") : view.kind === "alu" ? (zh ? "改 A、B 的位 · 换操作" : "flip bits · pick an operation") : view.kind === "adder" ? (zh ? "改 A、B 的位" : "flip bits of A and B") : view.kind === "datapath" ? (zh ? "换一条指令看看" : "pick an instruction") : (zh ? "换程序 · 开关旁路" : "pick a program · switch forwarding");
+  const freeHint = view.kind === "cache" ? (zh ? "点一个字去读它 · 换映射" : "click a word to load it · switch mapping") : view.kind === "hierarchy" ? (zh ? "点一个字去读它" : "click a word to load it") : view.kind === "alu" ? (zh ? "改 A、B 的位 · 换操作" : "flip bits · pick an operation") : view.kind === "adder" ? (zh ? "改 A、B 的位" : "flip bits of A and B") : view.kind === "datapath" ? (zh ? "换一条指令看看" : "pick an instruction") : (zh ? "换程序 · 开关旁路" : "pick a program · switch forwarding");
 
   // the plate corner carries a live readout only in odometer free play; otherwise the readings zone (and the
   // phone gauge strip) show it, and repeating it in the corner was noise
@@ -209,6 +216,8 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
         >
           {view.kind === "odometer"
             ? <OdometerMachine ref={odo} view={view} animate={animate} free={free} lang={lang} label={lesson.subject} onReadout={setLiveReadout} />
+            : view.kind === "cache"
+              ? <CacheMachine view={view} animate={animate} label={lesson.subject} lang={lang} />
             : view.kind === "hierarchy"
               ? <HierarchyMachine view={view} animate={animate} label={lesson.subject} lang={lang} />
             : view.kind === "alu"
@@ -284,6 +293,25 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
                       </span>
                     ))}
                     <button className="btn sm" onClick={() => { setHierTrace([]); setFpos({ step: 0, forward: false }); }}>{zh ? "清空 cache" : "empty the caches"}</button>
+                  </div>
+                </>
+              ) : view.kind === "cache" ? (
+                <>
+                  <p className="note">{frame.note}</p>
+                  <div className="free words">
+                    <span className="bitrow">
+                      <span className="caps">{zh ? "映射" : "mapping"}</span>
+                      {WAYS.map((w) => <button key={w} className="btn sm" aria-pressed={cacheIn.ways === w} onClick={() => { setCacheIn((c) => ({ ...c, ways: w })); setFpos({ step: 0, forward: false }); }}>{mappingName(w, lang)}</button>)}
+                    </span>
+                    {(["a", "b", "c"] as const).map((arr, k) => (
+                      <span key={arr} className="bitrow">
+                        <span className="caps">{arr}[ ]</span>
+                        {Array.from({ length: 16 }, (_, i) => (
+                          <button key={i} className="btn sm mono" data-block={(i >> 2) % 2 ? "odd" : undefined} aria-label={`load ${arr}[${i}]`} title={`${arr}[${i}] = ${fieldsText(k * 16 + i, cacheIn.ways)}`} onClick={() => { setCacheIn((c) => ({ ...c, trace: [...c.trace, k * 16 + i].slice(-48) })); setFpos({ step: 0, forward: true }); }}>{i}</button>
+                        ))}
+                      </span>
+                    ))}
+                    <button className="btn sm" onClick={() => { setCacheIn((c) => ({ ...c, trace: [] })); setFpos({ step: 0, forward: false }); }}>{zh ? "清空 cache" : "empty the cache"}</button>
                   </div>
                 </>
               ) : view.kind === "alu" ? (
@@ -377,7 +405,7 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
                 : <button role="tab" aria-selected={refTab === "listing"} onClick={() => setRefTab("listing")}>{lesson.listingLabel}</button>}
               {view.kind !== "odometer" && (
                 <button role="tab" aria-selected={refTab === "table"} onClick={() => setRefTab("table")}>
-                  {view.kind === "pipeline" ? (zh ? "时空图" : "pipeline diagram") : view.kind === "hierarchy" ? (zh ? "每次读取" : "every load") : view.kind === "alu" ? (zh ? "每一位" : "slices") : view.kind === "datapath" ? (zh ? "控制信号表" : "control table") : (zh ? "每一列" : "columns")}
+                  {view.kind === "pipeline" ? (zh ? "时空图" : "pipeline diagram") : view.kind === "hierarchy" || view.kind === "cache" ? (zh ? "每次读取" : "every load") : view.kind === "alu" ? (zh ? "每一位" : "slices") : view.kind === "datapath" ? (zh ? "控制信号表" : "control table") : (zh ? "每一列" : "columns")}
                 </button>
               )}
             </div>
@@ -391,7 +419,14 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
           </div>
           <div className="legend">
             <span><i data-tone="live" />{zh ? "正在用" : "in use"}</span>
-            {view.kind === "hierarchy" ? (
+            {view.kind === "cache" ? (
+              <>
+                <span><i data-tone="done" />{zh ? "命中 / 刚放进来" : "hit / just filled"}</span>
+                <span><i data-tone="change" />{zh ? "标记不符 / 被挤出" : "tag mismatch / thrown out"}</span>
+                <span><i data-tone="dim" />{zh ? "空行 / 别的组" : "empty line / other sets"}</span>
+                <span className="legend-note">{zh ? "抽屉左边的灯 = 有效位，右边的灯 = 标记比较结果。" : "left lamp on a drawer = valid bit; right lamp = the tag comparison."}</span>
+              </>
+            ) : view.kind === "hierarchy" ? (
               <>
                 <span><i data-tone="done" />{zh ? "命中 / 刚拿到" : "hit / just brought"}</span>
                 <span><i data-tone="change" />{zh ? "被挤出去的块" : "block pushed out"}</span>
@@ -424,6 +459,7 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
                 : view.kind === "datapath" ? <ControlTable view={view} zh={zh} />
                 : view.kind === "alu" ? <Slices view={view} zh={zh} />
                 : view.kind === "hierarchy" ? <Loads view={view} zh={zh} />
+                : view.kind === "cache" ? <CacheLoads view={view} zh={zh} />
                 : <Columns view={view} zh={zh} />}
             </div>
           </section>
@@ -483,6 +519,27 @@ function Loads({ view, zh }: { view: HierView; zh: boolean }) {
           {acc.map((a, i) => (
             <tr key={i} aria-current={i === view.upto ? "true" : undefined} data-done="">
               <th>{i + 1}</th><td>{wordName(a.addr)}</td><td>{blockName(a.block)}</td><td data-v={a.found === 0 ? "1" : undefined}>{where[a.found]}</td><td>{a.cycles}</td><td>{a.evicted.l1 === null ? "" : blockName(a.evicted.l1)}</td>
+            </tr>
+          )).reverse()}
+        </tbody>
+      </table></div>
+    </div>
+  );
+}
+
+function CacheLoads({ view, zh }: { view: CacheView; zh: boolean }) {
+  const acc = cacheSim(view.trace, view.ways).slice(0, view.upto + 1);
+  const sum = cacheTotals(acc);
+  const res = (a: (typeof acc)[number]) => (a.hit ? (zh ? "命中" : "hit") : { cold: zh ? "冷启动" : "cold", conflict: zh ? "冲突" : "conflict", capacity: zh ? "容量" : "capacity" }[a.miss!]);
+  return (
+    <div className="diagram" data-testid="cache-loads">
+      <span className="caps">{zh ? `${mappingName(view.ways, "zh")} · 已读 ${sum.accesses} 次 · 命中 ${sum.hits} 次` : `${mappingName(view.ways, "en")} · ${sum.accesses} loads · ${sum.hits} hits`}</span>
+      <div className="ct-wrap"><table className="ct cols">
+        <thead><tr><th>#</th><th>{zh ? "读" : "load"}</th><th>{zh ? "地址" : "address"}</th><th>{view.ways === 1 ? (zh ? "行" : "line") : (zh ? "组" : "set")}</th><th>{zh ? "结果" : "result"}</th><th>{zh ? "挤出" : "out"}</th></tr></thead>
+        <tbody>
+          {acc.map((a, i) => (
+            <tr key={i} aria-current={i === view.upto ? "true" : undefined} data-done="">
+              <th>{i + 1}</th><td>{cacheWord(a.addr)}</td><td>{fieldsText(a.addr, view.ways)}</td><td>{view.ways === 4 ? "—" : a.set}</td><td data-v={a.hit ? "1" : undefined}>{res(a)}</td><td>{a.evicted === null ? "" : cacheBlockName(a.evicted)}</td>
             </tr>
           )).reverse()}
         </tbody>

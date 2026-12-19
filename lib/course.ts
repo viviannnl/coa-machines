@@ -5,6 +5,7 @@ import { datapathLessons } from "./lessons/datapath";
 import { adderLessons } from "./lessons/adder";
 import { aluLessons } from "./lessons/alu";
 import { hierarchyLessons } from "./lessons/hierarchy";
+import { cacheLessons } from "./lessons/cache";
 
 export const LANGS: Lang[] = ["en", "zh"];
 export const isLang = (value: string): value is Lang => (LANGS as string[]).includes(value);
@@ -19,7 +20,7 @@ const PLAN: { slug: string; en: string; zh: string; lessons?: (lang: Lang) => Le
   { slug: "pipeline", en: "Pipeline", zh: "流水线", lessons: pipelineLessons },
   { slug: "branch-prediction", en: "Branches", zh: "分支预测" },
   { slug: "hierarchy", en: "Hierarchy", zh: "存储层次", lessons: hierarchyLessons },
-  { slug: "cache", en: "Cache", zh: "Cache" },
+  { slug: "cache", en: "Cache", zh: "Cache", lessons: cacheLessons },
   { slug: "dram", en: "DRAM", zh: "DRAM" },
   { slug: "virtual-memory", en: "Virtual memory", zh: "虚拟内存" },
   { slug: "io", en: "I/O", zh: "I/O" },

@@ -465,3 +465,19 @@ body.iso.night {
 /* touch screens have no space bar or arrow keys: drop that hint while the lesson plays */
 @media (pointer: coarse) { .plate:not([data-free]) .iso-plate-corner[data-corner="hint"] { display: none; } }
 .ref-label { display: inline-block; padding: 4px 0; color: var(--ink-3); }
+
+/* 09 cache: drawer lamps (valid bit, tag comparator) and the address panel cut into its fields */
+.cache-svg [data-state="dim"] { opacity: .45; }
+.cache-svg [data-state="change"] .iso-fill { fill: color-mix(in oklab, var(--anatomy-red) 22%, var(--anatomy-card)); }
+.cache-svg [data-state="done"] .iso-fill { fill: color-mix(in oklab, var(--anatomy-green) 16%, var(--anatomy-card)); }
+.m-lamp { fill: var(--anatomy-faint); stroke: var(--anatomy-lo); stroke-width: .8px; }
+.m-lamp[data-on] { fill: var(--anatomy-hi); stroke: var(--anatomy-hi); }
+.m-cmp[data-state="done"] { fill: var(--anatomy-green); stroke: var(--anatomy-green); }
+.m-cmp[data-state="change"] { fill: var(--anatomy-red); stroke: var(--anatomy-red); }
+.m-addr rect { fill: var(--anatomy-card); stroke: var(--anatomy-lo); stroke-width: 1px; }
+.m-addr text { font-family: var(--anatomy-mono); font-size: 11.5px; fill: var(--anatomy-text); }
+.m-addr .m-addr-head { font-size: 10.5px; fill: var(--anatomy-muted); }
+.m-addr .m-addr-name { font-size: 9.5px; fill: var(--anatomy-muted); }
+.m-addr [data-state="live"] rect { stroke: var(--anatomy-lit); fill: color-mix(in oklab, var(--anatomy-lit) 16%, var(--anatomy-card)); }
+.m-addr [data-state="live"] text { fill: var(--anatomy-lit); font-weight: 600; }
+.m-addr [data-field="tag"] .m-addr-name, .m-addr [data-field="index"] .m-addr-name, .m-addr [data-field="offset"] .m-addr-name { letter-spacing: .02em; }

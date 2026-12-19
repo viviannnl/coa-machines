@@ -57,7 +57,10 @@ export function HierarchyMachine({ view, animate, label, lang }: { view: HierVie
   const cur: Access | null = view.upto >= 0 ? acc[view.upto] ?? null : null;
   const [anim, setAnim] = useState<Anim>({ view, from: view, p: 1 });
 
+  // the view on screen before this one, whether or not it was animated in (a scrub or Back still counts)
+  const shown = useRef<HierView>(view);
   useEffect(() => {
+    const from = shown.current;
     if (!animate || !cur) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dur = TRIP[cur.found]!;
@@ -67,13 +70,14 @@ export function HierarchyMachine({ view, animate, label, lang }: { view: HierVie
     // the updater only reads the previous state; the next frame is scheduled out here, once
     const tick = (now: number) => {
       const p = reduced ? 1 : clamp((now - t0) / dur);
-      if (!started) { started = true; setAnim((a) => ({ view, from: a.view === view ? a.from : a.view, p })); }
+      if (!started) { started = true; setAnim({ view, from, p }); }
       else setAnim((a) => ({ ...a, p }));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [view, animate, cur]);
+  useEffect(() => { shown.current = view; }, [view]);
 
   const live = animate && anim.view === view;
   // a trip plays only for the next load of the same program

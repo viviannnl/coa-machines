@@ -118,7 +118,19 @@ export interface HierView {
   focus: "cpu" | "l1" | "l2" | "dram" | null;
 }
 
-export type View = OdometerView | PipelineView | DatapathView | AdderView | AluView | HierView;
+export interface CacheView {
+  kind: "cache";
+  /** lines per set: 1 direct mapped, 2 two-way, 4 fully associative */
+  ways: import("./cache").Ways;
+  /** the program's loads, as word addresses 0-47 (a, b, c: 16 words each) */
+  trace: number[];
+  /** the load being shown; -1 before the first (the address panel then previews trace[0]) */
+  upto: number;
+  /** a part to point at, if any */
+  focus: "offset" | "index" | "tag" | "cache" | "memory" | null;
+}
+
+export type View = OdometerView | PipelineView | DatapathView | AdderView | AluView | HierView | CacheView;
 
 export interface Frame {
   /** short operation name for the plate, e.g. "CLOCK 4" */

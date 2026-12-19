@@ -33,8 +33,8 @@ a five-station pipeline with a bypass belt, a row of cache cabinets served by a 
 | 06 | Pipeline | 流水线 | ✅ 4 lessons |
 | 07 | Branch prediction | 分支预测 | planned |
 | 08 | Memory hierarchy | 存储层次 | ✅ 3 lessons |
-| 09 | Cache | Cache | next |
-| 10 | DRAM | DRAM | planned |
+| 09 | Cache mapping | Cache 映射 | ✅ 3 lessons |
+| 10 | DRAM | DRAM | next |
 | 11 | Virtual memory | 虚拟内存 | planned |
 | 12 | I/O | I/O | planned |
 
