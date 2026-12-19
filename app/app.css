@@ -279,7 +279,7 @@ body.iso.night {
   --bg: #0c0d11; --card: #15171d; --raise: #1b1e25; --line: #262932; --line-strong: #3a3e4a;
   --ink: #eef0f4; --ink-2: #b4b8c4; --ink-3: #7c8190;
   --live: #c6ff3d; --done: #3ddcff; --alarm: #ff5c7a;
-  --f-display: var(--font-display), var(--font-display-zh), "PingFang SC", sans-serif;
+  --f-display: var(--font-display), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --f-sfx: var(--font-sfx), var(--font-sfx-zh), sans-serif;
   --radius: 6px; --radius-lg: 10px;
 
@@ -326,7 +326,7 @@ body.iso.night {
 .zone { flex: none; min-width: 0; background: var(--card); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--line); padding: 14px 16px; }
 .zone-now { border-top: 3px solid var(--live); }
 .side .question { margin: 0 0 6px; font-family: var(--f-display); font-weight: 700; font-size: 23px; line-height: 1.3; letter-spacing: 0; color: var(--ink); }
-:lang(zh) .side .question { font-size: 24px; font-weight: 400; }
+:lang(zh) .side .question { font-size: 23px; font-weight: 700; line-height: 1.32; }
 .side .note { margin-top: 6px; font-size: 15px; line-height: 1.65; color: var(--ink-2); max-width: none; }
 :lang(zh) .side .note { font-size: 15px; line-height: 1.75; }
 .side .say .caps { color: var(--ink-3); }
@@ -419,3 +419,49 @@ body.iso.night {
 .free.words .btn[data-block="odd"] { background: color-mix(in oklab, var(--raise, #1b1e25) 60%, var(--line-strong, #3a3e4a)); }
 @media (max-width: 1440px) { .top .watched .meter { display: none; } }
 @media (max-width: 1100px) and (min-width: 861px) { .top .mods .mod:not([aria-current]) { font-size: 0; } .top .mods .mod:not([aria-current]) .mono { font-size: 11px; } }
+
+/* Chinese headings: the system's bold sans (PingFang / YaHei), not a display face; brand a step lighter */
+.night .lesson:lang(zh) .brand b { font-weight: 600; }
+
+/* the gauge strip under the plate exists for phones only */
+.gauge-strip { display: none; }
+
+/* phones: lesson tabs, then the machine pinned at the top with its key readings docked under it as a
+   gauge strip, then the question, narration and reference scrolling past underneath */
+@media (max-width: 860px) {
+  .body { display: flex; flex-direction: column; gap: 10px; }
+  .side { display: contents; }
+  .side .lessons { order: 0; }
+  .stage { order: 1; position: sticky; top: 0; z-index: 2; gap: 0; background: var(--bg); margin: 0 -14px; padding: 6px 14px 8px; }
+  .side > .zone { order: 2; }
+  .stage .plate { padding: 34px 8px 30px; }
+  .stage .machine-svg { max-height: calc(46svh - 120px); }
+  .gauge-strip:not(:empty) { display: block; }
+  .stage .plate:has(+ .gauge-strip) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .gauge-strip .readings { display: grid; gap: 0; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; background: var(--raise); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+  .gauge-strip .readings > div { display: grid; gap: 2px; align-content: start; min-width: 0; padding: 7px 9px 6px; border-top: 3px solid var(--live); }
+  .gauge-strip .readings > div + div { box-shadow: -1px 0 0 var(--line); }
+  .gauge-strip .readings > div[data-tone="change"] { border-top-color: var(--alarm); }
+  .gauge-strip .readings > div[data-tone="done"] { border-top-color: var(--done); }
+  .gauge-strip .readings > div[data-tone="dim"] { border-top-color: var(--line-strong); }
+  .gauge-strip dt { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gauge-strip dd { margin: 0; font-family: var(--anatomy-mono); font-size: 14px; line-height: 1.3; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+  .gauge-strip dd[data-tone="done"] { color: var(--done); }
+  .gauge-strip dd[data-tone="change"] { color: var(--alarm); }
+  .gauge-strip dd[data-tone="dim"] { color: var(--ink-3); }
+  .gauge-strip .readings .status { display: none; }
+  /* the readings zone keeps only what the strip doesn't show, plus the status line */
+  .zone-read .readings [data-docked]:not(.status) { display: none; }
+  /* no tiles inside a card: the rest of the readings read as a second, borderless gauge row */
+  .zone-read { background: none; box-shadow: none; border-radius: 0; padding: 0 2px; }
+  .zone-read .readings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .zone-read .readings > div:not(.status) { background: none; border-radius: 0; padding: 4px 9px 6px; border-left: 1px solid var(--line); }
+  /* reference: no card inside a card, just a rule above it */
+  .zone-ref { background: none; box-shadow: none; border-radius: 0; padding: 12px 0 0; border-top: 1px solid var(--line); }
+  .top .mods { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .side .question { font-size: 24px; }
+  :lang(zh) .side .question { font-size: 23px; }
+}
+/* touch screens have no space bar or arrow keys: drop that hint while the lesson plays */
+@media (pointer: coarse) { .plate:not([data-free]) .iso-plate-corner[data-corner="hint"] { display: none; } }
+.ref-label { display: inline-block; padding: 4px 0; color: var(--ink-3); }

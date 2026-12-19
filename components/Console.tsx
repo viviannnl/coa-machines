@@ -15,7 +15,7 @@ import { OPS, OP_INFO, alu, type AluOp } from "@/lib/alu";
 import { ripple, type Bit } from "@/lib/adder";
 import { flipBit } from "@/figures/twos-complement/model";
 import type { AdderView, AluView, HierView, DatapathView, Frame, Lang, PipelineView, Readout } from "@/lib/types";
-import { OdometerMachine, readoutText, type OdometerHandle } from "./machines/OdometerMachine";
+import { OdometerMachine, type OdometerHandle } from "./machines/OdometerMachine";
 import { PipelineMachine } from "./machines/PipelineMachine";
 import { DatapathMachine } from "./machines/DatapathMachine";
 import { AdderMachine } from "./machines/AdderMachine";
@@ -25,6 +25,8 @@ import { HierarchyMachine } from "./machines/HierarchyMachine";
 const SPEEDS = [{ label: "0.5×", ms: 4200 }, { label: "1×", ms: 2800 }, { label: "2×", ms: 1500 }];
 const FREE_CLOCK = 1500;
 const DONE_KEY = "coa.done";
+/** On phones the first readings dock onto the machine plate as a gauge strip. */
+const DOCKED = 3;
 
 const listeners = new Set<() => void>();
 const readDone = () => { try { return window.localStorage.getItem(DONE_KEY) ?? "[]"; } catch { return "[]"; } };
@@ -150,11 +152,9 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
   const listing = free && view.kind === "pipeline" ? view.program.map((x) => x.text) : lesson.listing;
   const freeHint = view.kind === "hierarchy" ? (zh ? "点一个字去读它" : "click a word to load it") : view.kind === "alu" ? (zh ? "改 A、B 的位 · 换操作" : "flip bits · pick an operation") : view.kind === "adder" ? (zh ? "改 A、B 的位" : "flip bits of A and B") : view.kind === "datapath" ? (zh ? "换一条指令看看" : "pick an instruction") : (zh ? "换程序 · 开关旁路" : "pick a program · switch forwarding");
 
-  const corner = freeOdo
-    ? liveReadout
-    : view.kind === "odometer"
-      ? readoutText(lang, view.value, view.lamps)
-      : frame.readouts.slice(0, 3).map((r) => `${r.label} ${r.value}`).join(" · ");
+  // the plate corner carries a live readout only in odometer free play; otherwise the readings zone (and the
+  // phone gauge strip) show it, and repeating it in the corner was noise
+  const corner = liveReadout;
   const hint = free
     ? view.kind === "odometer"
       ? (zh ? "点轮子翻转 · 摇摇柄 · ↑ ↓" : "click a wheel · turn the crank · ↑ ↓")
@@ -189,12 +189,12 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
 
       <div className="body">
         <div className="stage">
-      <figure className="plate" style={{ margin: 0 }}>
+      <figure className="plate" data-free={free ? "" : undefined} style={{ margin: 0 }}>
         <div className="iso-plate-corners" aria-hidden="true">
           <span className="iso-plate-corner" data-corner="fig">Fig {loc.channel}</span>
           <span className="iso-plate-corner" data-corner="title">{free ? (zh ? "自由操作" : "free play") : lesson.subject}</span>
           <span className="iso-plate-corner" data-corner="hint">{hint}</span>
-          <span className="iso-plate-corner" data-corner="readout" data-testid="readout">{corner}</span>
+          {freeOdo && <span className="iso-plate-corner" data-corner="readout" data-testid="readout">{corner}</span>}
         </div>
         {free && <span className="mode"><i />{zh ? "课程结束 · 机器交给你了" : "lesson done · the machine is yours"}</span>}
         <div
@@ -220,6 +220,11 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
               : <PipelineMachine view={view} animate={animate} label={lesson.subject} />}
         </div>
       </figure>
+        {!freeOdo && (
+          <div className="gauge-strip" aria-hidden="true">
+            <Readings readouts={frame.readouts.slice(0, DOCKED)} status={frame.status} />
+          </div>
+        )}
         </div>
         <aside className="side">
           <nav className="course lessons" aria-label="Lessons">
@@ -358,16 +363,18 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
           </section>
 
           {!freeOdo && (
-            <section className="zone zone-read">
-              <Readings readouts={frame.readouts} status={frame.status} />
+            <section className="zone zone-read" data-rest={frame.readouts.length > DOCKED ? "" : undefined}>
+              <Readings readouts={frame.readouts} status={frame.status} docked={DOCKED} />
             </section>
           )}
 
           {view.kind === "datapath" && frame.line === 1 && <section className="zone"><Switches view={view} zh={zh} /></section>}
 
           <section className="zone zone-ref">
-            <div className="ref-tabs" role="tablist">
-              <button role="tab" aria-selected={refTab === "listing"} onClick={() => setRefTab("listing")}>{lesson.listingLabel}</button>
+            <div className="ref-tabs" role={view.kind === "odometer" ? undefined : "tablist"}>
+              {view.kind === "odometer"
+                ? <span className="caps ref-label">{lesson.listingLabel}</span>
+                : <button role="tab" aria-selected={refTab === "listing"} onClick={() => setRefTab("listing")}>{lesson.listingLabel}</button>}
               {view.kind !== "odometer" && (
                 <button role="tab" aria-selected={refTab === "table"} onClick={() => setRefTab("table")}>
                   {view.kind === "pipeline" ? (zh ? "时空图" : "pipeline diagram") : view.kind === "hierarchy" ? (zh ? "每次读取" : "every load") : view.kind === "alu" ? (zh ? "每一位" : "slices") : view.kind === "datapath" ? (zh ? "控制信号表" : "control table") : (zh ? "每一列" : "columns")}
@@ -426,13 +433,15 @@ export function Console({ lang, slug }: { lang: Lang; slug: string }) {
   );
 }
 
-function Readings({ readouts, status }: { readouts: Readout[]; status: Frame["status"] }) {
+/** `docked`: how many leading readings also sit on the plate's gauge strip (phones hide them here). */
+function Readings({ readouts, status, docked }: { readouts: Readout[]; status: Frame["status"]; docked?: number }) {
+  const inZone = docked !== undefined;
   return (
-    <dl className="readings" data-testid="readouts">
-      {readouts.map((r) => (
-        <div key={r.label}><dt>{r.label}</dt><dd data-tone={r.tone}>{r.value}</dd></div>
+    <dl className="readings" data-testid={inZone ? "readouts" : undefined}>
+      {readouts.map((r, i) => (
+        <div key={r.label} data-tone={r.tone} data-docked={inZone && i < docked ? "" : undefined}><dt>{r.label}</dt><dd data-tone={r.tone}>{r.value}</dd></div>
       ))}
-      <div className="status"><dd data-tone={status.tone} data-testid="status">● {status.text}</dd></div>
+      <div className="status" data-docked={inZone ? "" : undefined}><dd data-tone={status.tone} data-testid={inZone ? "status" : undefined}>● {status.text}</dd></div>
     </dl>
   );
 }
